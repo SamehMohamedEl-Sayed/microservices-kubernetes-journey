@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Orderly.Catalog.Api/Orderly.Catalog.Api.csproj" />
+    <Project Path="src/Orderly.Gateway/Orderly.Gateway.csproj" />
+    <Project Path="src/Orderly.Ordering.Api/Orderly.Ordering.Api.csproj" />
+    <Project Path="src/Orderly.ServiceDefaults/Orderly.ServiceDefaults.csproj" />
+  </Folder>
+</Solution>

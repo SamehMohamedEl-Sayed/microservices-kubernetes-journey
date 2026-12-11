@@ -1,0 +1,41 @@
+# Cluster smoke test used by scripts/cluster-up.ps1 -Smoke: 2 replicas spread over workers + a ClusterIP Service.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: smoke
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: echo
+  namespace: smoke
+spec:
+  replicas: 2
+  selector: { matchLabels: { app: echo } }
+  template:
+    metadata: { labels: { app: echo } }
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: zone
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: { matchLabels: { app: echo } }
+      containers:
+        - name: echo
+          image: hashicorp/http-echo:1.0
+          args: ["-text=orderly-cluster-ok", "-listen=:5678"]
+          ports: [{ containerPort: 5678 }]
+          resources:
+            requests: { cpu: 10m, memory: 16Mi }
+            limits: { memory: 32Mi }
+          readinessProbe:
+            httpGet: { path: /, port: 5678 }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: echo
+  namespace: smoke
+spec:
+  selector: { app: echo }
+  ports: [{ port: 80, targetPort: 5678 }]

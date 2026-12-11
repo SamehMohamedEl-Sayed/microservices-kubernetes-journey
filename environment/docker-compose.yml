@@ -1,0 +1,182 @@
+# Local infrastructure for the Microservices & Kubernetes program ("Orderly" platform).
+#
+# Use the scripts (they pass the right flags):
+#   scripts/infra-up.ps1                          core: postgres, rabbitmq, redis
+#   scripts/infra-up.ps1 -Observability           + otel-collector, jaeger, prometheus, grafana
+#   scripts/infra-up.ps1 -Apps                    + gateway, catalog, ordering built from platform/
+#   scripts/infra-up.ps1 -Chaos                   + toxiproxy (Week 5)
+#   scripts/infra-down.ps1 [-Purge]               stop (Purge also deletes volumes)
+#
+# Ports are deliberately offset from the AI Engineering stack (5432/6379/5672/9090...) so both can run together.
+# Everything binds to 127.0.0.1 only. Full list: environment/PORTS.md
+
+name: orderly
+
+x-app-env: &app-env
+  ASPNETCORE_ENVIRONMENT: Development
+  ASPNETCORE_HTTP_PORTS: "8080"
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4317
+
+services:
+  # ---------------------------------------------------------------- core ----
+  postgres:
+    image: postgres:17-alpine
+    container_name: orderly-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-orderly_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?set POSTGRES_ADMIN_PASSWORD in environment/.env}
+      SERVICE_DB_PASSWORD: ${SERVICE_DB_PASSWORD:?set SERVICE_DB_PASSWORD in environment/.env}
+    ports: ["127.0.0.1:15432:5432"]
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro
+    command: ["postgres", "-c", "wal_level=logical", "-c", "max_connections=200"]   # logical WAL: Week 11 CDC
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d postgres"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.1-management-alpine
+    container_name: orderly-rabbitmq
+    hostname: orderly-rabbit          # stable node name => data survives container re-creation
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-orderly}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?set RABBITMQ_PASSWORD in environment/.env}
+    ports:
+      - "127.0.0.1:5673:5672"     # AMQP
+      - "127.0.0.1:15673:15672"   # management UI
+      - "127.0.0.1:15693:15692"   # prometheus metrics
+    volumes:
+      - rabbitdata:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: orderly-redis
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    ports: ["127.0.0.1:16379:6379"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  # ------------------------------------------------------- observability ----
+  otel-collector:
+    profiles: ["observability", "apps"]
+    image: otel/opentelemetry-collector-contrib:0.120.0
+    container_name: orderly-otel-collector
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:14317:4317"    # OTLP gRPC  (apps running on the host send here)
+      - "127.0.0.1:14318:4318"    # OTLP HTTP
+    depends_on: [jaeger]
+    restart: unless-stopped
+
+  jaeger:
+    profiles: ["observability", "apps"]
+    image: jaegertracing/jaeger:2.5.0
+    container_name: orderly-jaeger
+    ports: ["127.0.0.1:16686:16686"]   # UI (OTLP intake is internal only, via the collector)
+    restart: unless-stopped
+
+  prometheus:
+    profiles: ["observability"]
+    image: prom/prometheus:v3.2.1
+    container_name: orderly-prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --web.enable-remote-write-receiver
+      - --enable-feature=exemplar-storage
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    ports: ["127.0.0.1:19090:9090"]
+    restart: unless-stopped
+
+  grafana:
+    profiles: ["observability"]
+    image: grafana/grafana:11.5.2
+    container_name: orderly-grafana
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-admin}
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafanadata:/var/lib/grafana
+    ports: ["127.0.0.1:3300:3000"]
+    depends_on: [prometheus]
+    restart: unless-stopped
+
+  # --------------------------------------------------------------- chaos ----
+  toxiproxy:
+    profiles: ["chaos"]
+    image: ghcr.io/shopify/toxiproxy:2.12.0
+    container_name: orderly-toxiproxy
+    ports:
+      - "127.0.0.1:8474:8474"     # control API
+      - "127.0.0.1:25432:25432"   # proxied postgres  (configure in Week 5)
+      - "127.0.0.1:25672:25672"   # proxied rabbitmq
+    restart: unless-stopped
+
+  # ---------------------------------------------------------------- apps ----
+  catalog:
+    profiles: ["apps"]
+    build: { context: ../platform, dockerfile: src/Orderly.Catalog.Api/Dockerfile }
+    image: orderly/catalog:dev
+    container_name: orderly-catalog
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: catalog
+      ConnectionStrings__CatalogDb: Host=postgres;Port=5432;Database=catalog;Username=catalog_svc;Password=${SERVICE_DB_PASSWORD}
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  ordering:
+    profiles: ["apps"]
+    build: { context: ../platform, dockerfile: src/Orderly.Ordering.Api/Dockerfile }
+    image: orderly/ordering:dev
+    container_name: orderly-ordering
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: ordering
+      ConnectionStrings__OrderingDb: Host=postgres;Port=5432;Database=ordering;Username=ordering_svc;Password=${SERVICE_DB_PASSWORD}
+      Services__Catalog: http://catalog:8080
+    depends_on:
+      postgres: { condition: service_healthy }
+      catalog: { condition: service_started }
+
+  gateway:
+    profiles: ["apps"]
+    build: { context: ../platform, dockerfile: src/Orderly.Gateway/Dockerfile }
+    image: orderly/gateway:dev
+    container_name: orderly-gateway
+    environment:
+      <<: *app-env
+      OTEL_SERVICE_NAME: gateway
+      ReverseProxy__Clusters__catalog__Destinations__d1__Address: http://catalog:8080
+      ReverseProxy__Clusters__ordering__Destinations__d1__Address: http://ordering:8080
+    ports: ["127.0.0.1:8090:8080"]   # 8090 so it can't clash with a host `dotnet run` gateway on 8080
+    depends_on: [catalog, ordering]
+
+volumes:
+  pgdata:
+  rabbitdata:
+  redisdata:
+  promdata:
+  grafanadata:

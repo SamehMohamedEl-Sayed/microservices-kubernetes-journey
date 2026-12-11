@@ -1,0 +1,12 @@
+# secrets & local config
+environment/.env
+platform/appsettings.Local.json
+# build output
+bin/
+obj/
+.vs/
+*.user
+# generated guide bundle is committed on purpose (works offline without running the build)
+# local working notes & tooling (not part of the program)
+_brief/
+.claude/

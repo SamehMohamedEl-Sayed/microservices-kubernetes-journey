@@ -1,0 +1,12 @@
+global:
+  scrape_interval: 15s
+
+# App metrics arrive via remote-write from the OTel Collector (the .NET SDK exports every 60 s, so allow a minute).
+# Infra is scraped directly:
+scrape_configs:
+  - job_name: rabbitmq
+    static_configs: [{ targets: ["rabbitmq:15692"] }]
+  - job_name: otel-collector
+    static_configs: [{ targets: ["otel-collector:8888"] }]
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
