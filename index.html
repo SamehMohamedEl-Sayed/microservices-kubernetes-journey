@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Microservices & Kubernetes Engineering: 12-Week Guide</title>
+<!--
+  Interactive companion to ROADMAP.md. Content = the Markdown files in this repo, bundled into
+  guide/content.js by scripts/build-guide.ps1 (so it works from file:// without a server).
+  Progress, notes and quiz answers live in this browser's localStorage. Use Export to back them up.
+-->
+<link rel="stylesheet" href="guide/styles.css">
+</head>
+<body>
+<header class="topbar">
+  <button class="btn menu-btn" id="menuBtn" aria-label="Toggle navigation">☰</button>
+  <a class="brand" href="#/overview"><span class="logo">⎈</span><span>Microservices &amp; Kubernetes <span class="muted hide-sm">· 12 weeks</span></span></a>
+  <span class="spacer"></span>
+  <span class="pill hide-sm" id="todayPill"></span>
+  <input id="searchBox" class="search hide-sm" type="search" placeholder="Search docs…  ( / )" aria-label="Search docs">
+  <button class="btn" id="themeBtn" title="Toggle theme">◐</button>
+</header>
+<div class="layout">
+  <nav class="sidebar" id="sidebar" aria-label="Program navigation"></nav>
+  <main id="main" tabindex="-1"></main>
+</div>
+<script src="guide/vendor/marked.umd.js"></script>
+<script src="guide/vendor/mermaid.min.js"></script>
+<script src="guide/plan.js"></script>
+<script src="guide/content.js"></script>
+<script src="guide/app.js"></script>
+</body>
+</html>
