@@ -8,7 +8,7 @@ A 12-week lab program on running .NET microservices in production conditions. On
 system, an order platform called Orderly, grows each week: idempotency, gRPC,
 messaging, sagas, resilience, Kubernetes, observability and delivery.
 
-Each week adds a mechanism, breaks it on purpose, and records what happened. The
+Each week is planned to add a mechanism, break it on purpose and record the result. The
 starting code contains known faults, such as a race in the idempotency check, because
 finding and fixing them is part of the labs.
 
@@ -37,8 +37,8 @@ flowchart LR
 | Catalog API | Owns products and prices |
 | Ordering API | Places orders and stores idempotency keys |
 
-Every service has its own PostgreSQL database, live and ready health checks, and
-OpenTelemetry. The [target architecture](diagrams/orderly-architecture.md) adds
+Catalog and Ordering each own a PostgreSQL database. All three services expose live
+and ready health checks and send OpenTelemetry data. The [target architecture](diagrams/orderly-architecture.md) adds
 inventory, payment and notification services with RabbitMQ between them.
 
 ## Run it
