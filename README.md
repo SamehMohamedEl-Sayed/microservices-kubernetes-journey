@@ -1,37 +1,72 @@
-<div align="center">
+# Microservices and Kubernetes Journey
 
-# ⎈ Microservices & Kubernetes Engineering
+[![build](https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey/actions/workflows/build.yaml/badge.svg)](https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey/actions/workflows/build.yaml)
+[![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-### From *implementing* microservices to *architecting, operating and troubleshooting* them: 12 weeks, hands-on
+A 12-week lab program on running .NET microservices in production conditions. One
+system, an order platform called Orderly, grows each week: idempotency, gRPC,
+messaging, sagas, resilience, Kubernetes, observability and delivery.
 
-**.NET 10 · gRPC · RabbitMQ · Sagas · Polly v8 · Postgres · Redis · Docker · Kubernetes (kind) · Helm · Gateway API · OpenTelemetry · Prometheus · Grafana · CI/CD**
+Each week adds a mechanism, breaks it on purpose, and records what happened. The
+starting code contains known faults, such as a race in the idempotency check, because
+finding and fixing them is part of the labs.
 
-[Interactive guide](index.html) · [Roadmap](ROADMAP.md) · [Progress](PROGRESS.md) · [Week 1](weeks/week-01/README.md) · [Trade-offs](docs/trade-offs.md) · [Environment](environment/README.md) · [Resources](RESOURCES.md)
+[Roadmap](ROADMAP.md) | [Progress](PROGRESS.md) | [Week 1](weeks/week-01/README.md) | [Trade-offs](docs/trade-offs.md) | [Architecture diagrams](diagrams/orderly-architecture.md) | [Reading list](RESOURCES.md)
 
-</div>
+## Status
 
----
+The environment and the Week 1 starting system are in place. The labs are not done
+yet; [PROGRESS.md](PROGRESS.md) is the source of truth.
 
-## Why this track
-Building a service that calls another service is easy. Keeping 6 of them **consistent** through crashes, duplicate
-messages, partitions, bad deploys and 3 a.m. incidents is the job. This program targets the second part: internals,
-failure modes, trade-offs, and **evidence** (chaos tests, traces, drills) that a design holds.
+## What runs today
 
-It is a sibling of the AI Engineering program ([ai-engineering-journey](https://github.com/SamehMohamedEl-Sayed/ai-engineering-journey)), with the same method and the same
-mentor-driven rhythm, but fully independent: own folder, own ports, own containers, own cluster.
+```mermaid
+flowchart LR
+    Client --> GW["Gateway<br/>YARP"]
+    GW --> ORD["Ordering API"]
+    GW --> CAT["Catalog API"]
+    ORD -->|"REST, one call per line"| CAT
+    ORD --> ODB[("ordering db")]
+    CAT --> CDB[("catalog db")]
+```
 
-## Start here
+| Service | Responsibility |
+| --- | --- |
+| Gateway | Routes `/catalog` and `/ordering` to the services |
+| Catalog API | Owns products and prices |
+| Ordering API | Places orders and stores idempotency keys |
+
+Every service has its own PostgreSQL database, live and ready health checks, and
+OpenTelemetry. The [target architecture](diagrams/orderly-architecture.md) adds
+inventory, payment and notification services with RabbitMQ between them.
+
+## Run it
+
+You need Windows with PowerShell, the .NET 10 SDK and Docker Desktop.
+
 ```powershell
 git clone https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey.git
 cd microservices-kubernetes-journey
-scripts\setup.ps1          # idempotent: tools, .env, build, guide bundle
-scripts\infra-up.ps1       # postgres · rabbitmq · redis
-scripts\verify-env.ps1     # everything green?
-scripts\open-guide.ps1     # interactive guide in your browser
+scripts\setup.ps1             # installs missing tools, creates .env, builds the solution
+scripts\infra-up.ps1 -Apps    # databases, broker and all three services
+scripts\verify-env.ps1        # checks that everything is healthy
 ```
-Then: [assessment/00-baseline.md](assessment/00-baseline.md) → [Week 1, Session 1](weeks/week-01/sessions/01-boundaries-and-coupling.md).
+
+Place an order through the gateway:
+
+```powershell
+scripts\lab-w1-place-order.ps1 -Gateway http://localhost:8090
+```
+
+`scripts\lab-w1-duplicate-submit.ps1` takes the same `-Gateway` argument. It sends one
+order 20 times at once and shows how the first idempotency check creates duplicates.
+
+The repository also includes an interactive guide. Open it with
+`scripts\open-guide.ps1`.
 
 ## The 12 weeks
+
 | Phase | Week | Topic | Milestone |
 | --- | --- | --- | --- |
 | 1 Architecture | 1 | Refresher → coupling, PACELC, idempotency | ADR-0001 boundaries; idempotent orders |
@@ -48,21 +83,21 @@ Then: [assessment/00-baseline.md](assessment/00-baseline.md) → [Week 1, Sessio
 | | 12 | Capstone: build, break, defend | Architecture defense |
 
 ## Repository layout
-```
-├── index.html · guide/            interactive guide (Markdown bundled into guide/content.js)
-├── README.md · ROADMAP.md · PROGRESS.md · RESOURCES.md · CLAUDE.md (mentor instructions)
-├── assessment/                    baseline + later checkpoints
-├── weeks/week-01 … week-12/       each: README (concepts, labs, interview, completion) + sessions/
-├── platform/                      Orderly: the cumulative .NET 10 system
-├── labs/                          isolated experiments
-├── capstone/                      Week 12 clean rebuild
-├── docs/                          ADRs, trade-offs, deep dives per area
-├── diagrams/                      Mermaid architecture diagrams
-├── environment/                   docker-compose, postgres init, observability config, kind cluster, PORTS.md
-└── scripts/                       setup, infra-up/down, cluster-up/down, verify-env, build/open guide, lab helpers
+
+```text
+platform/       Orderly, the .NET 10 system that grows every week
+weeks/          Concepts, labs and completion criteria for each week
+labs/           Experiments that isolate one mechanism
+docs/           Architecture decisions, trade-offs and deep dives
+diagrams/       Architecture diagrams
+environment/    Docker Compose, observability and kind cluster configuration
+scripts/        Setup, infrastructure, cluster and lab commands
+guide/          Interactive guide generated from the Markdown files
+capstone/       Reserved for the Week 12 rebuild
 ```
 
 ## Daily commands
+
 | Do | Command |
 | --- | --- |
 | Start core infra / + observability | `scripts\infra-up.ps1` / `scripts\infra-up.ps1 -Observability` |
@@ -71,3 +106,12 @@ Then: [assessment/00-baseline.md](assessment/00-baseline.md) → [Week 1, Sessio
 | Kubernetes cluster up / stop / delete | `scripts\cluster-up.ps1` / `scripts\cluster-down.ps1` / `scripts\cluster-down.ps1 -Delete` |
 | Health check everything | `scripts\verify-env.ps1` |
 | Rebuild guide after editing Markdown | `scripts\build-guide.ps1` |
+
+## Related work
+
+[AIAgent](https://github.com/SamehMohamedEl-Sayed/AIAgent) applies the outbox,
+resilience and observability patterns in a larger codebase.
+
+## License
+
+[MIT](LICENSE)
