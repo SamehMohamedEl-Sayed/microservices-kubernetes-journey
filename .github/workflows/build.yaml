@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    paths: [platform/**, .github/workflows/build.yaml]
+  pull_request:
+    paths: [platform/**, .github/workflows/build.yaml]
+
+permissions:
+  contents: read
+
+jobs:
+  platform:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: platform/global.json
+      # Warnings are errors in platform/Directory.Build.props.
+      - run: dotnet build platform/Orderly.slnx --configuration Release
+
+  images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        service: [Orderly.Catalog.Api, Orderly.Ordering.Api, Orderly.Gateway]
+    steps:
+      - uses: actions/checkout@v5
+      - run: docker build --file platform/src/${{ matrix.service }}/Dockerfile platform
