@@ -17,12 +17,13 @@ Building a service that calls another service is easy. Keeping 6 of them **consi
 messages, partitions, bad deploys and 3 a.m. incidents is the job. This program targets the second part: internals,
 failure modes, trade-offs, and **evidence** (chaos tests, traces, drills) that a design holds.
 
-It is a sibling of the AI Engineering program (`C:\Data\AI\AI-Engineering`), with the same method and the same
+It is a sibling of the AI Engineering program ([ai-engineering-journey](https://github.com/SamehMohamedEl-Sayed/ai-engineering-journey)), with the same method and the same
 mentor-driven rhythm, but fully independent: own folder, own ports, own containers, own cluster.
 
 ## Start here
 ```powershell
-cd "C:\Data\MicroServices & Kubernates"
+git clone https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey.git
+cd microservices-kubernetes-journey
 scripts\setup.ps1          # idempotent: tools, .env, build, guide bundle
 scripts\infra-up.ps1       # postgres · rabbitmq · redis
 scripts\verify-env.ps1     # everything green?
