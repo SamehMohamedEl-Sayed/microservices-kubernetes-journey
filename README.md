@@ -1,6 +1,6 @@
 # Microservices and Kubernetes Journey
 
-[![build](https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey/actions/workflows/build.yaml/badge.svg)](https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey/actions/workflows/build.yaml)
+[![build](https://github.com/SamehNajim/microservices-kubernetes-journey/actions/workflows/build.yaml/badge.svg)](https://github.com/SamehNajim/microservices-kubernetes-journey/actions/workflows/build.yaml)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4)](https://dotnet.microsoft.com)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -46,7 +46,7 @@ inventory, payment and notification services with RabbitMQ between them.
 You need Windows with PowerShell, the .NET 10 SDK and Docker Desktop.
 
 ```powershell
-git clone https://github.com/SamehMohamedEl-Sayed/microservices-kubernetes-journey.git
+git clone https://github.com/SamehNajim/microservices-kubernetes-journey.git
 cd microservices-kubernetes-journey
 scripts\setup.ps1             # installs missing tools, creates .env, builds the solution
 scripts\infra-up.ps1 -Apps    # databases, broker and all three services
@@ -109,7 +109,7 @@ capstone/       Reserved for the Week 12 rebuild
 
 ## Related work
 
-[AIAgent](https://github.com/SamehMohamedEl-Sayed/AIAgent) applies the outbox,
+[AIAgent](https://github.com/SamehNajim/AIAgent) applies the outbox,
 resilience and observability patterns in a larger codebase.
 
 ## License
